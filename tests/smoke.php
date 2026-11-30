@@ -12,10 +12,14 @@ if (!mkdir($tempDirectory, 0700, true)) {
 }
 $databasePath = $tempDirectory . '/test.sqlite';
 $previousPath = getenv('ENTRELACS_DB_PATH');
-putenv('ENTRELACS_DB_PATH=' . $databasePath);
-
 try {
+    if (!putenv('ENTRELACS_DB_PATH=' . $databasePath)) {
+        throw new RuntimeException('Cannot configure the test database.');
+    }
     require_once dirname(__DIR__) . '/app/database.php';
+    if (app_database_path() !== realpath($tempDirectory) . DIRECTORY_SEPARATOR . 'test.sqlite') {
+        throw new RuntimeException('Refusing to open a non-test database.');
+    }
     $db = app_database();
     $db->exec('PRAGMA foreign_keys = ON');
 
