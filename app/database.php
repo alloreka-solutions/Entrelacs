@@ -56,9 +56,36 @@ function app_apply_migrations($db)
     }
 }
 
+/** Test override only: the application never redirects web traffic to a test database. */
+function app_database_path()
+{
+    $configured = getenv('ENTRELACS_DB_PATH');
+    if ($configured === false || $configured === '') {
+        return dirname(__DIR__) . '/storage/database/app.sqlite';
+    }
+    if (PHP_SAPI !== 'cli') {
+        throw new RuntimeException('Test database override requires CLI.');
+    }
+    $directory = dirname($configured);
+    $resolved = realpath($directory);
+    $temp = realpath(sys_get_temp_dir());
+    if ($resolved === false || $temp === false || is_link($directory)
+        || dirname($resolved) !== $temp
+        || !preg_match('/^entrelacs-test-[a-f0-9]{12}$/D', basename($resolved))
+        || basename($configured) !== 'test.sqlite' || !is_dir($resolved)
+        || (DIRECTORY_SEPARATOR === '/' && (fileperms($resolved) & 0077) !== 0)) {
+        throw new RuntimeException('Test database must use a private temporary directory.');
+    }
+    $path = $resolved . DIRECTORY_SEPARATOR . 'test.sqlite';
+    if (is_link($path) || (file_exists($path) && !is_file($path))) {
+        throw new RuntimeException('Invalid test database file.');
+    }
+    return $path;
+}
+
 function app_database()
 {
-    $databasePath = dirname(__DIR__) . '/storage/database/app.sqlite';
+    $databasePath = app_database_path();
     $directory = dirname($databasePath);
 
     if (!is_dir($directory)) {
